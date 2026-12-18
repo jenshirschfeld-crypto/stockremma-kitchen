@@ -82,10 +82,10 @@ document.addEventListener('change',e=>{
  if(mode==='cook'&&e.target.dataset.check)change({op:'check',id:active,key:e.target.dataset.check,value:e.target.checked}).catch(e=>report(e.message))
 });
 function showCook(){
- const c=current(),r=c.r,i=c.step,v=r.steps[i];cur={r,photo:c.photo};amount=c.amount;checked=new Set(c.checks);
+ const c=current(),r=c.r,i=c.step,v=r.steps[i];cur={r,photo:c.photo};batch=c.batch||null;calc=null;amount=c.amount;checked=new Set(c.checks);
  page('cook','<div class="sheet"><div class="row spread"><strong class="owner">'+esc(c.owner)+'</strong>'+btn('settings','Übergabe & Geräte','plain')+btn('back','Zur Übersicht')+'</div>'+
  '<h2>'+esc(r.title)+'</h2><small>Version '+r.base_revision+' · Schritt '+(i+1)+' von '+r.steps.length+'</small><progress value="'+(i+1)+'" max="'+r.steps.length+'"></progress><b>'+meta(v)+'</b><p class="step">'+esc(v.text)+'</p>'+
- '<details><summary>Zutaten'+(r.yield?' · '+num(amount)+' '+esc(r.yield.unit):'')+'</summary>'+ingredients(r)+'</details>'+
+ '<details><summary>Zutaten'+(batch?' · '+esc(batch.label):r.yield?' · '+num(amount)+' '+esc(r.yield.unit):'')+'</summary>'+ingredients(r)+'</details>'+
  '<div class="row">'+btn('timerForm','＋ Timer'+(v.duration_min?' · '+num(v.duration_min)+' Min.':''),'grow')+btn('settings',c.targets.length?c.targets.length+' HA-Ziel(e)':'Nur in der App','plain')+'</div><div id="liveTimers">'+timerRows(c)+'</div>'+
  '<div class="row stick">'+(i?btn('prev','← Zurück'):'')+(i+1<r.steps.length?btn('next','Weiter →','primary grow'):btn('finish','Fertig','primary grow'))+'</div>'+btn('finish','Zubereitung beenden','plain')+'</div>');
  syncChecks()
@@ -142,7 +142,7 @@ async function kitchenAction(a,k){
  case 'begin':case 'saveSettings':{
  if(!$('#devices b'))throw Error('Gerätesuche läuft noch.');
  const options={owner:$('#owner').value.trim(),targets:selected()};
- let key=await change(a==='begin'?{op:'start',...options,checks:[...checked],recipe:cur.r.recipe_id,rev:cur.r.base_revision,amount}:{id,op:'settings',before:beforeSettings,...options});
+ let key=await change(a==='begin'?{op:'start',...options,checks:[...checked],recipe:cur.r.recipe_id,rev:cur.r.base_revision,amount,batch}:{id,op:'settings',before:beforeSettings,...options});
  prefs=options;try{localStorage.setItem('kitchenDefaults',JSON.stringify(prefs))}catch{}
  dialog.close();openCook(key);break}
  case 'resumeCook':return openCook(k);

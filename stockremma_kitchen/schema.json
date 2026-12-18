@@ -140,6 +140,63 @@
                       "type": "null"
                     }
                   ]
+                },
+                "calc": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "normal",
+                        "flour",
+                        "water",
+                        "starter",
+                        "meat",
+                        "finish",
+                        "skip"
+                      ]
+                    },
+                    "retained": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "hydration": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000000.0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "grams": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "role",
+                    "retained",
+                    "hydration",
+                    "price",
+                    "grams"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

@@ -34,20 +34,20 @@ async function persist(obj){
  const id=await api('save',obj);draft=null;await reload();cur=find(id);return cur
 }
 function ingredients(r){
- const factor=r.yield?amount/r.yield.amount:1;
- return r.groups.map((g,i)=>'<h3>'+esc(g.name)+'</h3>'+g.ingredients.map((v,j)=>'<label class="item"><input type="checkbox" data-check="'+i+'-'+j+'"><span>'+esc(v.name)+(v.note?'<br><small>'+esc(v.note)+'</small>':'')+(v.scale!=='linear'?'<br><small>'+(v.scale==='fixed'?'Unverändert':'Manuell prüfen')+'</small>':'')+'</span><b>'+num(v.amount===null?null:v.amount*(v.scale==='linear'?factor:1))+' '+esc(v.unit)+'</b></label>').join('')).join('')
+ const factor=r.yield?amount/r.yield.amount:1;let index=0;
+ return r.groups.map((g,i)=>'<h3>'+esc(g.name)+'</h3>'+g.ingredients.map((v,j)=>'<label class="item"><input type="checkbox" data-check="'+i+'-'+j+'"><span>'+esc(v.name)+(v.note?'<br><small>'+esc(v.note)+'</small>':'')+(v.scale!=='linear'?'<br><small>'+(v.scale==='fixed'?'Unverändert':'Manuell prüfen')+'</small>':'')+'</span><b>'+(batch?qtyText(batch.values[index++]):num(v.amount===null?null:v.amount*(v.scale==='linear'?factor:1)))+' '+esc(v.unit)+'</b></label>').join('')).join('')
 }
 function meta(v){return [v.duration_min?num(v.duration_min)+' Min.':'',v.temperature_c!=null?num(v.temperature_c)+' °C':''].filter(Boolean).join(' · ')}
 function steps(r){return r.steps.map((v,i)=>'<h3>Schritt '+(i+1)+'</h3><b>'+meta(v)+'</b><p class="step">'+esc(v.text)+'</p>').join('')}
 function detail(reset=true){
  const {r,photo:p,deleted}=cur,y=r.yield;
  const startButton=btn('cook','Koch- & Backmodus starten →','primary wide');
- if(reset){amount=y?.amount;tab=0}
+ if(reset){batch=null;calc=null;amount=y?.amount;tab=0}
  page('detail','<div class="row spread">'+btn(deleted?'trash':'back','← Übersicht','plain')+'<div class="row">'+(deleted?btn('restore','Wiederherstellen','primary'):btn('edit','Bearbeiten'))+btn('history','Version '+r.base_revision)+'</div></div><div class="split"><div>'+photo(p)+'</div><section><small>'+esc([labels[r.status],...r.tags].join(' · '))+'</small><h1>'+esc(r.title)+'</h1>'+
- (y?'<div class="scale screen">'+btn('minus','−')+'<input id="amount" aria-label="Zielmenge" type="number" step="any" min="0" value="'+amount+'">'+esc(y.unit)+btn('plus','＋')+'</div><div class="print" id="portion"></div>':'')+
- startButton+'<div class="tabs">'+btn('ingredients','Zutaten')+btn('steps','Zubereitung')+'</div><div id="body" class="screen"></div><div class="print" id="paper"></div>'+startButton+
+ (batch?'<section class="calcBox"><b>'+esc(batch.label)+'</b><small>Mengen aus dem Kalkulator. Angaben im Rezepttext beziehen sich auf das Original.</small>'+btn('clearCalc','Originalmengen','plain')+'</section>':y?'<div class="scale screen">'+btn('minus','−')+'<input id="amount" aria-label="Zielmenge" type="number" step="any" min="0" value="'+amount+'">'+esc(y.unit)+btn('plus','＋')+'</div><div class="print" id="portion"></div>':'')+
+ (deleted?'':btn('calculate','Rezeptkalkulator','calcOpen'))+startButton+'<div class="tabs">'+btn('ingredients','Zutaten')+btn('steps','Zubereitung')+'</div><div id="body" class="screen"></div><div class="print" id="paper"></div>'+startButton+
  [r.notes.join('\n'),r.source?'Quelle · '+r.source:'',r.changes.join('\n')].filter(Boolean).map(t=>'<p class="step">'+esc(t)+'</p>').join('')+'<div class="row">'+btn('export','JSON exportieren')+btn('print','Drucken')+(deleted?'':btn('delete','In den Papierkorb','plain'))+'</div></section></div>');
- if(y)$('#amount').oninput=e=>{if(e.target.valueAsNumber>0){amount=e.target.valueAsNumber;panel()}};
+ if(y&&!batch)$('#amount').oninput=e=>{if(e.target.valueAsNumber>0){amount=e.target.valueAsNumber;calc=null;panel()}};
  panel()
 }
 let checked=new Set();
@@ -114,6 +114,7 @@ main.addEventListener('input',e=>{
  if(['tags','notes','changes'].includes(key))v=v.split(key==='tags'?',':'\n').map(s=>s.trim()).filter(Boolean);
  else if(el.type==='number')v=v===''?null:Number(v);
  else if(['source','note','unit'].includes(key)&&!v.trim())v=null;
+ if(['name','unit'].includes(key)&&at(parts).calc)delete at(parts).calc;
  at(parts)[key]=v;
  if(draft.r.yield&&!draft.r.yield.unit&&draft.r.yield.amount===null)draft.r.yield=null
 });
@@ -149,6 +150,13 @@ async function action(a,k){
  case 'home':case 'trash':case 'back':
  if(!leave())return;draft=null;if(a!=='back'){filter=query=''}await reload();overview(a==='trash');break;
  case 'filter':filter=['',true,...main.tags][k];overview();break;
+ case 'calculate':buildCalculator();break;
+ case 'calcCancel':calc=null;detail(false);break;
+ case 'calcReset':calc=null;buildCalculator(true);break;
+ case 'clearCalc':checked.clear();detail();break;
+ case 'clearHydr':calc.hydration=null;$('#hydration').value=$('#ta').value='';renderCalc();break;
+ case 'applyCalc':useCalc();break;
+ case 'saveCalc':await saveCalc();break;
  case 'open':cur=find(k);checked.clear();detail();break;
  case 'new':create();break;
  case 'edit':draft=copy(cur);draft.r.changes=[];editor();break;
@@ -158,7 +166,7 @@ async function action(a,k){
  case 'draft':await api('check',draft.r);download(draft.r);break;
  case 'print':window.print();break;
  case 'ingredients':case 'steps':tab=+(a==='steps');panel();break;
- case 'plus':case 'minus':if(a==='plus'||amount>1)amount=Number((amount+(a==='plus'?1:-1)).toPrecision(12));$('#amount').value=amount;panel();break;
+ case 'plus':case 'minus':calc=null;if(a==='plus'||amount>1)amount=Number((amount+(a==='plus'?1:-1)).toPrecision(12));$('#amount').value=amount;panel();break;
  case 'add':case 'up':case 'down':case 'remove':rearrange(a,k);break;
  case 'upload':await upload();break;
  case 'clear':draft.photo=null;editor(true);break;
@@ -184,4 +192,3 @@ document.addEventListener('click',async e=>{
 });
 window.addEventListener('beforeunload',e=>{if(mode==='edit'){e.preventDefault();e.returnValue=true}});
 window.addEventListener('DOMContentLoaded',()=>Promise.all([reload(),refreshSessions()]).then(()=>overview()).catch(e=>main.textContent=e.message));
-

@@ -1,3 +1,10 @@
+## 0.3.0
+
+- Rezeptkalkulator mit Rohgewicht, Stückgewicht, Vorräten, Fleischgewicht und Bäckerprozenten.
+- Zielhydration oder Netto-TA einstellen, Anstellgut und Finish getrennt behandeln.
+- Zutatenkosten in SEK, optionale Zuordnungen je Rezept und berechnete Mengen in aktiven Zubereitungen.
+- Vorhandene Rezepte bleiben ohne Neuimport nutzbar.
+
 ## 0.2.2
 
 - Ausgewählte Benachrichtigungsgeräte werden grün hinterlegt. Nur abgehakte Zutaten werden durchgestrichen.

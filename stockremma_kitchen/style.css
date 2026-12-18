@@ -26,3 +26,26 @@ body{margin:0}header{border-bottom:1px solid var(--line)}nav,main{max-width:1220
 #activeList:not(:empty){border-bottom:1px solid var(--line);margin-bottom:20px}
 .running small{display:block;margin:6px 0 12px}
 
+/* Rezeptkalkulator */
+.calcOpen{width:100%;margin-top:12px;background:#eef0e5;border:1px solid #bec9ab}
+.calcGrid{display:grid;grid-template-columns: minmax(0, .92fr) minmax(0,1.08fr);gap:clamp(20px,4vw,55px)}
+.calcBox,.facts,.config{padding:18px;border-radius:16px;background:#edf0e2}
+.calcBox small,.result small,.facts b{display:block}
+.calcBox details{padding-bottom:0;margin-bottom:0}
+.calc .config{background:#f4f0e5;border:1px solid var(--line);margin:0 0 24px}
+.twins,.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.facts{background:transparent;border:1px solid var(--line);gap:15px;margin-top:16px}
+.facts b{font:600 clamp(19px,2.4vw,26px) Georgia,serif}
+.calc .stick{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:24px}
+.calc .stick button:disabled{opacity:.55;cursor:not-allowed}
+.tip{font-size:14px;border-left:3px solid #aeb995;padding-left:12px;margin:12px 0}
+.result,.cfg{padding:12px 0;border-bottom:1px solid var(--line)}
+.result{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.result div:last-child{text-align:right;flex-shrink:0}
+.calc h3{margin:24px 0 0}
+.calc label{min-width:0}
+@media(max-width:780px){
+ .calcGrid{display:block}.calc .config{margin-top:18px}
+ .calc .stick{gap:4px}.calc .stick button{flex-basis:100%}
+ .calcBox,.facts,.calc .config{padding:14px}
+}

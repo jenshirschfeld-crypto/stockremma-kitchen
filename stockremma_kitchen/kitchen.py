@@ -108,6 +108,15 @@ def apply(db,x):
             ensure(not r['yield'] or (type(n) in (float,int) and 0<n<=10000000),'Menge prüfen')
             c=dict(id=key,owner=word(x['owner'],40),step=0,amount=n,checks=[],timers=[],
                    targets=targets(x['targets']),started=now)
+            if x.get('batch') is not None:
+                batch=x['batch']
+                values=batch['values']
+                items=[v for g in r['groups'] for v in g['ingredients']]
+                ensure(type(values)==list and len(values)==len(items),'Mengen passen nicht zum Rezept.')
+                for item,v in zip(items,values):
+                    ensure((v is None and item['amount'] is None) or
+                           (type(v) in (float,int) and math.isfinite(v) and v>=0),'Menge prüfen')
+                c['batch']=dict(label=word(batch['label'],500),values=values)
             for k in set(x['checks']):
                 checked(dict(c,r=r),k)
                 c['checks'].append(k)
@@ -295,9 +304,11 @@ def voice_command(db,cmd):
             return f"Schritt {c['step']+1}. "+c['r']['steps'][c['step']]['text'][:600]
         if op=='salt':
             factor=c['amount']/c['r']['yield']['amount'] if c['r']['yield'] else 1
-            amounts=[str(round(i['amount']*(factor if i['scale']=='linear' else 1),3)).replace('.',',')+' '+(i['unit'] or '')+' für '+g['name']
-                for g in c['r']['groups'] for i in g['ingredients']
-                if i['name'].lower()=='salz' and i['amount'] and i['scale']!='manual']
+            amounts=[]
+            for idx,(g,i) in enumerate((g,i) for g in c['r']['groups'] for i in g['ingredients']):
+                if i['name'].lower()=='salz' and i['amount'] and i['scale']!='manual':
+                    n=c['batch']['values'][idx] if c.get('batch') else i['amount']*(factor if i['scale']=='linear' else 1)
+                    amounts.append(str(round(n,3)).replace('.',',')+' '+(i['unit'] or '')+' für '+g['name'])
             return 'Salz: '+', '.join(amounts) if amounts else 'Keine eindeutige Salzmenge hinterlegt.'
         timers=[t for t in c['timers'] if t['status']=='running']
         if not timers:

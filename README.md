@@ -1,6 +1,18 @@
-# Stockremma Kitchen · 0.2.2
+# Stockremma Kitchen · 0.3.0
 
 Gemeinsames Kochbuch für Home Assistant OS. Rezeptimport und -export im [Stockremma-Format](stockremma_kitchen/schema.json), Bilder, Mengenrechner, Papierkorb, Rezeptstände und ein geräteübergreifender Kochmodus.
+
+## Rezeptkalkulator
+
+Im Rezept unter der Mengenwahl „Rezeptkalkulator“ öffnen. Die App liest bestehende Rezepte weiter ein. Für alte Rezepte schlägt sie anhand der Zutaten- und Gruppennamen eine Zuordnung vor. Vor der ersten Berechnung unter „Zutaten zuordnen und Preise pflegen“ prüfen.
+
+1. Rezeptmenge, Rohgewicht, Stückzahl × Rohgewicht, Fleisch, Mehlvorrat, Gesamtmehl oder eine einzelne Zutat auswählen. Bei identischen Namen lässt sich der gesamte Bedarf über alle Gruppen einschließlich Finish wählen. „Vorhandenes Mehl“ meint das separat abzuwiegende Mehl einschließlich Vorteigen. „Gesamtmehl“ enthält zusätzlich das Mehl im Anstellgut.
+2. Unter „Hydration und Teigausbeute“ optional die Zielhydration oder Netto-TA einstellen. 65 % Hydration entsprechen TA 165. Nur die ausgewählte Wasserposition gleicht die Differenz aus. Andere lineare Zutaten folgen dem Rezeptfaktor. Die App berücksichtigt reines Wasser und Anstellgut aus Mehl und Wasser. Dessen voreingestellte Hydration von 100 % lässt sich je Zutat ändern. Der Wassergehalt von Milch, Eiern und weiteren Zutaten wird nicht geschätzt.
+3. „Nur Finish“ zählt zu Kosten und Zutatenbedarf, aber nicht zum Rohgewicht. „Weglassen“ setzt eine Zutat auf null. Reserven und optionale Zutaten werden ansonsten mit der eingetragenen Menge gerechnet. „Im Teig“ legt fest, welcher Anteil nach Abtropfen in der Masse bleibt. Die Einkaufskosten beziehen sich auf die volle Menge. Wiege bei Bedarf einmal nach. Gar- und Backverluste sind im Rohgewicht nicht enthalten.
+4. Preis in SEK pro kg eintragen, ggf. Gewicht je Einheit ergänzen. Fehlende Preise führen zu Teilkosten. Die Kalkulation umfasst Zutaten ohne Arbeitszeit und Energie. Bei fester Stückzahl sind auch Stückkosten sichtbar. Die Anzeige rundet je nach Größenordnung. Intern rechnet die App mit ungerundeten Mengen.
+5. „Mengen übernehmen“ zeigt die Berechnung im Rezept an. Anschließend den Kochmodus starten, um den Durchgang mit seinen Mengen auf allen Geräten fortzusetzen. Der Rezepttext, seine Zeitangaben und die ursprünglichen Mengen im Rezepteditor und Export bleiben erhalten. Nur die ausdrückliche Speicherfunktion im Zuordnungsbereich legt eine neue Rezeptversion mit Preisen und Zuordnungen an.
+
+Technik: Das optionale Feld `calc` je Zutat ist in schema.json beschrieben. Bestehende Dateien ohne dieses Feld bleiben gültig. Der Export enthält gespeicherte Preise. Nach Umbenennen einer Zutat oder Ändern der Einheit die Zuordnung und den Preis neu prüfen. Rechentests laufen mit `node --test tests/calculator.test.js`.
 
 ## Installation und Update
 

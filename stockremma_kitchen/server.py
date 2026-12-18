@@ -26,7 +26,7 @@ def validate(x, s=SCHEMA, p='Rezept'):
     err=p+': ungültig oder leer'
     if t=='object':
         require(type(x)==dict,err)
-        require(set(x)==set(s['properties']),p+': Felder prüfen – '+', '.join(set(x)^set(s['properties'])))
+        require(set(s['required'])<=set(x)<=set(s['properties']),p+': Felder prüfen – '+', '.join(set(x)^set(s['properties'])))
         for k,v in x.items():
             validate(v,s['properties'][k],p+'.'+k)
     elif t=='array':
@@ -38,7 +38,7 @@ def validate(x, s=SCHEMA, p='Rezept'):
     elif t=='integer':
         require(type(x)==int and x>=1,err)
     elif t=='number':
-        require(type(x) in (float,int) and math.isfinite(x) and ('exclusiveMinimum' not in s or x>0),err)
+        require(type(x) in (float,int) and math.isfinite(x) and s.get('minimum',x)<=x<=s.get('maximum',x) and ('exclusiveMinimum' not in s or x>0),err)
     else:
         raise ValueError(err)
 
@@ -102,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.client_address[0]!=('127.0.0.1' if LOCAL else '172.30.32.2'):
             return self.reply('Zugriff verweigert',code=403)
         p=urlsplit(self.path).path
-        files={'/sessions.js':('sessions.js','text/javascript; charset=utf-8'),'/':('index.html','text/html; charset=utf-8'),'/style.css':('style.css','text/css'),'/app.js':('app.js','text/javascript; charset=utf-8')}
+        files={'/calculator.js':('calculator.js','text/javascript; charset=utf-8'),'/math.js':('math.js','text/javascript; charset=utf-8'),'/sessions.js':('sessions.js','text/javascript; charset=utf-8'),'/':('index.html','text/html; charset=utf-8'),'/style.css':('style.css','text/css'),'/app.js':('app.js','text/javascript; charset=utf-8')}
         try:
             if self.command=='GET' and p in files:
                 name,mime=files[p]
