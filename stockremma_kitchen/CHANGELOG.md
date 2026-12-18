@@ -1,3 +1,8 @@
+## 0.2.2
+
+- Ausgewählte Benachrichtigungsgeräte werden grün hinterlegt. Nur abgehakte Zutaten werden durchgestrichen.
+- Der Koch- und Backmodus lässt sich auch direkt unter der Mengenwahl starten.
+
 ## 0.2.1
 
 - Automatische Gerätesuche mit Wiederholungsversuch, separaten Ergebnissen für Handys und Assist-Satelliten sowie Diagnose im Dialog und im App-Protokoll. Kein zusätzlicher Schalter erforderlich.

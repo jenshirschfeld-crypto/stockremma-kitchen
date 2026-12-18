@@ -1,4 +1,4 @@
-# Stockremma Kitchen · 0.2.1
+# Stockremma Kitchen · 0.2.2
 
 Gemeinsames Kochbuch für Home Assistant OS. Rezeptimport und -export im [Stockremma-Format](stockremma_kitchen/schema.json), Bilder, Mengenrechner, Papierkorb, Rezeptstände und ein geräteübergreifender Kochmodus.
 

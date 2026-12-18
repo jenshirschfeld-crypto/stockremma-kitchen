@@ -41,10 +41,11 @@ function meta(v){return [v.duration_min?num(v.duration_min)+' Min.':'',v.tempera
 function steps(r){return r.steps.map((v,i)=>'<h3>Schritt '+(i+1)+'</h3><b>'+meta(v)+'</b><p class="step">'+esc(v.text)+'</p>').join('')}
 function detail(reset=true){
  const {r,photo:p,deleted}=cur,y=r.yield;
+ const startButton=btn('cook','Koch- & Backmodus starten →','primary wide');
  if(reset){amount=y?.amount;tab=0}
  page('detail','<div class="row spread">'+btn(deleted?'trash':'back','← Übersicht','plain')+'<div class="row">'+(deleted?btn('restore','Wiederherstellen','primary'):btn('edit','Bearbeiten'))+btn('history','Version '+r.base_revision)+'</div></div><div class="split"><div>'+photo(p)+'</div><section><small>'+esc([labels[r.status],...r.tags].join(' · '))+'</small><h1>'+esc(r.title)+'</h1>'+
  (y?'<div class="scale screen">'+btn('minus','−')+'<input id="amount" aria-label="Zielmenge" type="number" step="any" min="0" value="'+amount+'">'+esc(y.unit)+btn('plus','＋')+'</div><div class="print" id="portion"></div>':'')+
- '<div class="tabs">'+btn('ingredients','Zutaten')+btn('steps','Zubereitung')+'</div><div id="body" class="screen"></div><div class="print" id="paper"></div>'+btn('cook','Koch- & Backmodus starten →','primary wide')+
+ startButton+'<div class="tabs">'+btn('ingredients','Zutaten')+btn('steps','Zubereitung')+'</div><div id="body" class="screen"></div><div class="print" id="paper"></div>'+startButton+
  [r.notes.join('\n'),r.source?'Quelle · '+r.source:'',r.changes.join('\n')].filter(Boolean).map(t=>'<p class="step">'+esc(t)+'</p>').join('')+'<div class="row">'+btn('export','JSON exportieren')+btn('print','Drucken')+(deleted?'':btn('delete','In den Papierkorb','plain'))+'</div></section></div>');
  if(y)$('#amount').oninput=e=>{if(e.target.valueAsNumber>0){amount=e.target.valueAsNumber;panel()}};
  panel()
