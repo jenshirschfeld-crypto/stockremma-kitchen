@@ -66,7 +66,7 @@ class Sessions(unittest.TestCase):
     def test_ha(self):
         mock=[ [{'domain':'notify','services':{'mobile_app_test':{},'other':{}}}],
             [{'entity_id':'assist_satellite.test','state':'idle','attributes':{'supported_features':1}}]]
-        with patch.object(k,'ha',side_effect=mock):
+        with patch.object(k,'ha',side_effect=lambda path: mock[0 if path=="services" else 1]):
             self.assertEqual(set(k.devices()['items']),{'ha','assist_satellite.test','notify.mobile_app_test'})
         with patch.object(k,'ha') as ha:
             for dest in ['ha','assist_satellite.test','notify.mobile_app_test']:
@@ -74,6 +74,29 @@ class Sessions(unittest.TestCase):
             self.assertEqual(ha.call_count,3)
             with self.assertRaises(ValueError):
                 k.deliver('notify.mobile_app_../../x','Test','id')
+    def test_discovery(self):
+        def partial(path):
+            if path=='states':
+                raise k.MissingToken()
+            return {'notify':{'mobile_app_test':{}}}
+        with patch.object(k,'ha',side_effect=partial):
+            d=k.devices()
+            self.assertIn('notify.mobile_app_test',d['items'])
+            self.assertIn('/states',d['errors'][0])
+        attempts=[]
+        def delayed(path):
+            if path=='services':
+                attempts.append(path)
+                if len(attempts)==1:
+                    raise TimeoutError()
+                return []
+            return [None,{'entity_id':'assist_satellite.a','attributes':{'supported_features':None}},
+                    {'entity_id':'assist_satellite.b','state':'idle','attributes':{'supported_features':'1','friendly_name':None}}]
+        with patch.object(k,'ha',side_effect=delayed):
+            d=k.devices()
+            self.assertEqual(len(attempts),2)
+            self.assertTrue(d['online'])
+            self.assertIn('assist_satellite.b',d['items'])
     def test_voice(self):
         self.create()
         stamp=str(int(time.time()*1000))
@@ -87,4 +110,3 @@ class Sessions(unittest.TestCase):
         self.assertTrue(k.dashboard(self.db)['attributes']['active'])
 if __name__=='__main__':
     unittest.main()
-

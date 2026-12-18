@@ -1,5 +1,5 @@
 """Shared cooking sessions. SQLite serializes changes. All deadlines use UTC epoch seconds."""
-import json, os, re, time, uuid, threading, traceback, math
+import sys, json, os, re, time, uuid, threading, traceback, math
 from contextlib import closing
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 
@@ -159,28 +159,81 @@ class NoRedirect(HTTPRedirectHandler):
 def ha(path,payload=None):
     token=os.environ.get('SUPERVISOR_TOKEN')
     if not token:
-        raise RuntimeError('Kein HA-Zugang')
+        raise MissingToken('Kein HA-Zugang')
     req=Request('http://supervisor/core/api/'+path,
         None if payload is None else json.dumps(payload).encode(),
-        {'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+        {'Authorization':'Bearer '+token,'Content-Type':'application/json','Accept':'application/json','Accept-Encoding':'identity'})
     with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=8) as response:
         return json.load(response)
 
+class MissingToken(RuntimeError):
+    pass
+
+def discover(path):
+    from urllib.error import HTTPError, URLError
+    for attempt in range(2):
+        try:
+            data=ha(path)
+            if path=='services' and isinstance(data,dict):
+                data=[dict(domain=d,services=s) for d,s in data.items()]
+            if not isinstance(data,list):
+                raise ValueError()
+            return data,None
+        except MissingToken:
+            error='Supervisor-Zugang fehlt. App neu starten.'
+            break
+        except HTTPError as exc:
+            error=f'HTTP {exc.code}'
+            if exc.code in (401,403):
+                error+=' – Supervisor hat den API-Zugriff abgelehnt.'
+                break
+        except (URLError,TimeoutError,OSError) as exc:
+            error='Zeitüberschreitung' if isinstance(getattr(exc,'reason',exc),TimeoutError) else 'Supervisor nicht erreichbar'
+        except ValueError:
+            error='Unbekanntes Antwortformat'
+        except Exception as exc:
+            error=type(exc).__name__
+        if not attempt:
+            time.sleep(.5)
+    print(f'Gerätesuche /{path}: {error}',file=sys.stderr,flush=True)
+    return [],error
+
 def devices():
+    from concurrent.futures import ThreadPoolExecutor
     items={'ha':'Home Assistant · Mitteilungen'}
-    try:
-        for domain in ha('services'):
-            if domain['domain']=='notify':
-                for service in domain['services']:
-                    if re.fullmatch('mobile_app_[a-z0-9_]+',service):
-                        items['notify.'+service]=service[11:].replace('_',' ').title()
-        for ent in ha('states'):
-            k=ent['entity_id']
-            if k.startswith('assist_satellite.') and ent['state']!='unavailable' and ent['attributes'].get('supported_features',0)&1:
-                items[k]='Ansage · '+ent['attributes'].get('friendly_name',k)
-        return dict(items=items,online=True)
-    except Exception:
-        return dict(items=items,online=False)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        (services,phone_error),(states,voice_error)=pool.map(discover,['services','states'])
+    errors=[]
+    if phone_error:
+        errors.append('Handys (/services): '+phone_error)
+    if voice_error:
+        errors.append('Satelliten (/states): '+voice_error)
+    for domain in services:
+        if not isinstance(domain,dict) or domain.get('domain')!='notify':
+            continue
+        names=domain.get('services')
+        if not isinstance(names,(list,dict)):
+            errors.append('Handys: Dienstliste nicht lesbar.')
+            continue
+        for service in names:
+            if isinstance(service,str) and re.fullmatch('mobile_app_[a-z0-9_]+',service):
+                items['notify.'+service]=service[11:].replace('_',' ').title()
+    for ent in states:
+        if not isinstance(ent,dict):
+            continue
+        key=ent.get('entity_id')
+        if not isinstance(key,str) or not re.fullmatch(r'assist_satellite\.[a-z0-9_]+',key):
+            continue
+        attr=ent.get('attributes')
+        if not isinstance(attr,dict) or ent.get('state') in ('unknown','unavailable'):
+            continue
+        try:
+            supports=int(attr.get('supported_features') or 0)&1
+        except (ValueError,TypeError,OverflowError):
+            continue
+        if supports:
+            items[key]='Ansage · '+str(attr.get('friendly_name') or key)
+    return dict(items=items,online=not errors,errors=errors)
 
 def deliver(target,msg,key):
     targets([target])
@@ -301,4 +354,3 @@ def start_workers(connect,voice):
         threading.Thread(target=loop,args=(fn,delay),daemon=True).start()
     if os.environ.get('SUPERVISOR_TOKEN'):
         threading.Thread(target=sync_loop,daemon=True).start()
-

@@ -1,3 +1,7 @@
+## 0.2.1
+
+- Automatische Gerätesuche mit Wiederholungsversuch, separaten Ergebnissen für Handys und Assist-Satelliten sowie Diagnose im Dialog und im App-Protokoll. Kein zusätzlicher Schalter erforderlich.
+
 ## 0.2.0
 
 - Benannte, gemeinsam nutzbare Zubereitungen mit Rezeptversion, Portionsmenge, Häkchen und Fortschritt.

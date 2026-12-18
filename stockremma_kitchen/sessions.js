@@ -96,10 +96,17 @@ async function setup(c){
  const defaults=c||prefs,pre=defaults.targets||[];
  beforeSettings=c?[c.owner,c.targets]:null;
  popup('setup',c?'Übergabe & Geräte':'Zubereitung starten','<label>Wer kocht?<input id="owner" maxlength="40" placeholder="Name" value="'+esc(defaults.owner)+'"></label><p>Alle mit App-Zugriff können fortsetzen. Der Name erscheint in der Übersicht.</p><div id="devices">Geräte werden gesucht …</div><div class="row">'+btn(c?'saveSettings':'begin',c?'Übernehmen':'Starten','primary grow')+(c?btn('test','Test senden'):'')+'</div>');
- const d=await api('devices');
- if(!$('#devices'))return;
+ await discoverDevices(pre)
+}
+async function discoverDevices(pre){
+ const box=$('#devices');
+ box.innerHTML='Geräte werden automatisch gesucht …';
+ let d;
+ try{d=await api('devices')}catch{d={items:{ha:'Home Assistant · Mitteilungen'},errors:['Verbindung zur Küchen-App unterbrochen.']}}
+ if(!dialog.open||box!==$('#devices'))return;
  const ids=[...new Set([...Object.keys(d.items),...pre])];
- $('#devices').innerHTML='<b>Zusätzlich benachrichtigen</b>'+ids.map(k=>'<label class="item"><input type="checkbox" name="target" value="'+esc(k)+'" '+(pre.includes(k)?'checked':'')+'>'+esc(d.items[k]||k+' (nicht gefunden)')+'</label>').join('')+'<small>'+(d.online?'Ohne Auswahl nur in der App.':'HA-Gerätesuche nicht verfügbar. Einstellungen prüfen.')+'</small><p></p>'
+ const hint=d.errors?.length?d.errors.join(' · '):Object.keys(d.items).length===1?'HA erreichbar. Keine Handy-Dienste oder verfügbaren Assist-Satelliten mit Ansagefunktion gefunden.':'Ohne Auswahl nur in der App.';
+ box.innerHTML='<b>Zusätzlich benachrichtigen</b>'+ids.map(k=>'<label class="item"><input type="checkbox" name="target" value="'+esc(k)+'" '+(pre.includes(k)?'checked':'')+'>'+esc(d.items[k]||k+' (nicht gefunden)')+'</label>').join('')+'<p><small>'+esc(hint)+'</small></p>'+btn('rescan','Erneut suchen','plain')
 }
 function selected(){return [...dialog.querySelectorAll('[name=target]:checked')].map(e=>e.value)}
 function timerForm(){
@@ -130,6 +137,7 @@ async function kitchenAction(a,k){
  switch(a){
  case 'cook':return setup(null);
  case 'settings':return setup(c);
+ case 'rescan':return discoverDevices(selected());
  case 'test':if(!selected().length)throw Error('Wähle mindestens ein Gerät.');await change({id,op:'test',targets:selected()});return report('Test eingereiht. Bitte am Gerät prüfen.');
  case 'begin':case 'saveSettings':{
  if(!$('#devices b'))throw Error('Gerätesuche läuft noch.');

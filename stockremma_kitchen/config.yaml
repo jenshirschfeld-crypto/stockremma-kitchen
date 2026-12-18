@@ -1,5 +1,5 @@
 name: Stockremma Kitchen
-version: "0.2.0"
+version: "0.2.1"
 slug: stockremma_kitchen
 description: Privates Kochbuch mit Rezeptimport, Versionen und Küchenmodus
 arch: [amd64, aarch64]
