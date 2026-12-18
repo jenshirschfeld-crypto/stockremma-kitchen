@@ -21,8 +21,8 @@ function overview(bin=false){
  if(filter&&!tags.includes(filter)&&filter!==true)filter='';
  page('home','<div class="row spread"><h1>'+(bin?'Papierkorb':'Meine Rezepte')+'</h1><input class="search" type="search" placeholder="Rezepte suchen" value="'+esc(query)+'"></div>'+
  (bin?btn('home','← Meine Rezepte'):'<div class="actions">'+btn('new','＋ Neues Rezept','primary')+btn('import','↑ Importieren')+'</div><div class="filters">'+['',true,...tags].map((t,i)=>btn('filter:'+i,i===0?'Alle':i===1?'♡ Favoriten':t,t===filter?'selected':'')).join('')+'</div>')+
- '<section id="cards"></section>');
- $('.search').oninput=e=>{query=e.target.value;cards()};main.tags=tags;cards()
+ '<section id="activeList"></section><section id="cards"></section>');
+ $('.search').oninput=e=>{query=e.target.value;cards()};main.tags=tags;cards();renderActive()
 }
 function cards(){
  const rows=list.filter(({r,deleted})=>!!deleted===trash&&(trash||!filter||(filter===true?r.status==='favorite':r.tags.includes(filter)))&&JSON.stringify([r.title,r.groups,r.notes,r.tags,r.steps]).toLowerCase().includes(query.trim().toLowerCase()));
@@ -134,31 +134,16 @@ async function upload(){
  draft.photo=c.toDataURL('image/jpeg',.84);editor(true)
 }
 async function historyView(){
+ modal="history";
  historyRows=await api('history/'+cur.r.recipe_id);
  dialog.innerHTML=btn('close','Schließen','plain')+'<h2>Versionsverlauf</h2>'+historyRows.map(({r,date,deleted},i)=>'<details><summary>V'+r.base_revision+' · '+esc(date)+' UTC '+(deleted?' · Papierkorb':'')+'</summary><h3>'+esc(r.title)+'</h3>'+esc(r.changes.join(' '))+btn('old:'+i,'JSON','plain')+(i?btn('revert:'+i,'Als neuen Stand übernehmen'):'')+'</details>').join('');
  dialog.showModal()
 }
-let end=0,remaining=0;
-function tick(){
- if(mode!=='cook'||!$('.clock'))return;
- if(end){remaining=Math.max(0,Math.ceil((end-Date.now())/1000));if(!remaining){end=0;message('Zeit abgelaufen');$('#timerBtn').textContent='Erneut starten'}}
- $('.clock').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0')
-}
-setInterval(tick,250);
 async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(mode==='cook'&&!document.hidden)awake()});
-function cook(i){
- step=i;const r=cur.r,v=r.steps[i];end=0;remaining=Math.round(v.duration_min*60);
- page('cook','<div class="sheet"><div class="row spread"><h2>Koch- & Backmodus</h2>'+btn('exit','Schließen','plain')+'</div><small>'+esc(r.title)+'</small><progress value="'+(i+1)+'" max="'+r.steps.length+'"></progress><h2>Schritt '+(i+1)+' von '+r.steps.length+'</h2><b>'+meta(v)+'</b><p class="step">'+esc(v.text)+'</p>'+
- (remaining?'<div class="timer"><span class="clock"></span><button id="timerBtn" data-a="timer" class="primary">▷ Timer starten</button>'+btn('reset','Zurücksetzen','plain')+'</div>':'')+'<details><summary>Zutaten anzeigen'+(r.yield?' · '+num(amount)+' '+esc(r.yield.unit):'')+'</summary>'+ingredients(r)+'</details><div class="row spread">'+(i?btn('prev','← Zurück'):'')+btn('next',i===r.steps.length-1?'Fertig':'Weiter →','primary grow')+'</div></div>');
- tick();syncChecks()
-}
 function leave(){return mode!=='edit'||confirm('Ungespeicherten Entwurf verwerfen?')}
 async function action(a,k){
- if(mode==='cook'&&['home','trash','next','prev','exit'].includes(a)){
- if(end&&!confirm('Laufenden Timer beenden?'))return;end=0;
- if(!['next','prev'].includes(a)||a==='next'&&step===cur.r.steps.length-1)lock?.release()
- }
+ if(mode==='cook'&&['home','trash','back'].includes(a)){lock?.release();active=null}
  switch(a){
  case 'home':case 'trash':case 'back':
  if(!leave())return;draft=null;if(a!=='back'){filter=query=''}await reload();overview(a==='trash');break;
@@ -187,19 +172,15 @@ async function action(a,k){
  case 'old':download(historyRows[k].r);break;
  case 'revert':{
  const obj=copy(historyRows[k]);obj.r.base_revision=cur.r.base_revision;obj.r.changes=['Wiederhergestellt aus Version '+historyRows[k].r.base_revision];obj.deleted=false;dialog.close();draft=obj;editor();break}
- case 'cook':awake();cook(0);break;
- case 'prev':cook(step-1);break;
- case 'next':if(step+1<cur.r.steps.length){cook(step+1);break}
- case 'exit':detail(false);break;
- case 'reset':end=0;remaining=Math.round(cur.r.steps[step].duration_min*60);$('#timerBtn').textContent='Timer starten';tick();break;
- case 'timer':if(end){tick();end=0;$('#timerBtn').textContent='Fortsetzen'}else{remaining||=Math.round(cur.r.steps[step].duration_min*60);end=Date.now()+remaining*1000;$('#timerBtn').textContent='Pause'}break
+ default: await kitchenAction(a,k)
+ 
  }
 }
 let busy=false;
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b||busy)return;
- busy=true;try{await action(...b.dataset.a.split(':'))}catch(err){message(err.message)}finally{busy=false}
+ busy=true;try{await action(...b.dataset.a.split(':'))}catch(err){report(err.message)}finally{busy=false}
 });
 window.addEventListener('beforeunload',e=>{if(mode==='edit'){e.preventDefault();e.returnValue=true}});
-reload().then(()=>overview()).catch(e=>main.textContent=e.message);
+window.addEventListener('DOMContentLoaded',()=>Promise.all([reload(),refreshSessions()]).then(()=>overview()).catch(e=>main.textContent=e.message));
 

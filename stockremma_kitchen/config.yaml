@@ -1,5 +1,5 @@
 name: Stockremma Kitchen
-version: "0.1.0"
+version: "0.2.0"
 slug: stockremma_kitchen
 description: Privates Kochbuch mit Rezeptimport, Versionen und Küchenmodus
 arch: [amd64, aarch64]
@@ -10,5 +10,8 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:chef-hat
 panel_title: Stockremma Kitchen
-options: {}
-schema: {}
+homeassistant_api: true
+options:
+  voice_control: false
+schema:
+  voice_control: bool

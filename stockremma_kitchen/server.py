@@ -1,3 +1,4 @@
+import kitchen
 import json, math, sqlite3, uuid, base64, sys, re, os, traceback
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -101,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.client_address[0]!=('127.0.0.1' if LOCAL else '172.30.32.2'):
             return self.reply('Zugriff verweigert',code=403)
         p=urlsplit(self.path).path
-        files={'/':('index.html','text/html; charset=utf-8'),'/style.css':('style.css','text/css'),'/app.js':('app.js','text/javascript; charset=utf-8')}
+        files={'/sessions.js':('sessions.js','text/javascript; charset=utf-8'),'/':('index.html','text/html; charset=utf-8'),'/style.css':('style.css','text/css'),'/app.js':('app.js','text/javascript; charset=utf-8')}
         try:
             if self.command=='GET' and p in files:
                 name,mime=files[p]
@@ -111,11 +112,18 @@ class Handler(BaseHTTPRequestHandler):
                     n=int(self.headers.get('Content-Length',0))
                     require(0<n<=5500000 and self.headers.get('X-Kitchen')=='1','Anfrage ungültig oder zu groß')
                     obj=json.loads(self.rfile.read(n))
+                    if p=='/cook':
+                        key=kitchen.apply(db,obj)
+                        return self.reply(dict(kitchen.state(db),key=key))
                     if p=='/check':
                         check(obj)
                         return self.reply(True)
                     if p=='/save':
                         return self.reply(save(db,obj))
+                elif p=='/sessions':
+                    return self.reply(kitchen.state(db))
+                elif p=='/devices':
+                    return self.reply(kitchen.devices())
                 elif p=='/list':
                     return self.reply(read(db))
                 elif re.fullmatch('/history/[a-f0-9]{32}',p):
@@ -139,4 +147,8 @@ if __name__=='__main__':
         db.executescript("""CREATE TABLE IF NOT EXISTS versions(id TEXT,rev INTEGER,body TEXT,photo TEXT,
           deleted INTEGER,stamp TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(id,rev));
           CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY,data BLOB);""")
+        kitchen.init(db)
+        kitchen.advance(db)
+    options=DATA/'options.json'
+    kitchen.start_workers(connect,options.exists() and json.loads(options.read_text()).get('voice_control',False))
     ThreadingHTTPServer(('127.0.0.1' if LOCAL else '0.0.0.0',8099),Handler).serve_forever()

@@ -1,0 +1,45 @@
+# Optionales Home-Assistant-Paket. In der App voice_control aktivieren.
+input_text:
+  stockremma_befehl:
+    name: Stockremma Sprachbefehl
+    max: 100
+    initial: ""
+automation:
+  - id: stockremma_sprachsteuerung_v1
+    alias: "Stockremma Kitchen – Sprachsteuerung"
+    mode: single
+    triggers:
+      - trigger: conversation
+        id: "repeat"
+        command:
+          - "Küche Schritt wiederholen [für {person}]"
+      - trigger: conversation
+        id: "next"
+        command:
+          - "Küche nächster Schritt [für {person}]"
+      - trigger: conversation
+        id: "time"
+        command:
+          - "Küche Restzeit [für {person}]"
+      - trigger: conversation
+        id: "extend"
+        command:
+          - "Küche zehn Minuten länger [für {person}]"
+      - trigger: conversation
+        id: "salt"
+        command:
+          - "Küche wie viel Salz [für {person}]"
+    actions:
+      - variables:
+          stamp: "{{ (as_timestamp(now()) * 1000) | int }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.stockremma_befehl
+        data:
+          value: "{{ stamp }}|{{ trigger.id }}|{{ trigger.slots.person | default('') | trim }}"
+      - wait_template: "{{ states('sensor.stockremma_antwort') == (stamp | string) }}"
+        timeout: "00:00:18"
+        continue_on_timeout: true
+      - set_conversation_response: >-
+          {{ state_attr('sensor.stockremma_antwort','text') if wait.completed
+             else 'Keine Rückmeldung. Bitte prüfe den aktuellen Stand in Stockremma Kitchen.' }}
