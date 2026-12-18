@@ -1,0 +1,7 @@
+test-data/
+__pycache__/
+*.db*
+*.sqlite*
+*.tmp
+*.env
+*.zip
